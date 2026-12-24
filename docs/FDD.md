@@ -18,14 +18,26 @@ Este documento detalha **como construir** a feature. A proposta de arquitetura e
 | P-04 | O que conta como sucesso | Só `2xx`. Qualquer outra resposta é falha e vai para retry | Diego |
 | P-05 | Payload acima de 64KB | Não enviar, registrar na DLQ e manter a mudança de status | Sofia, Larissa |
 | P-06 | URL sem `https` | Verificar no service e devolver `WEBHOOK_INVALID_URL` | Bruno, Sofia |
-| P-07 | Efeito do replay | Reativar a mesma linha da outbox, com o mesmo `X-Event-Id` e contagem zerada | Diego |
-| P-08 | Eventos presos em `PROCESSING` | Devolvê-los para `PENDING` quando o worker inicia | Diego |
+| P-07 | Efeito do replay | Reativar a mesma linha da outbox, com o mesmo `X-Event-Id`. O ciclo de retry recomeça, mas a numeração dos envios no histórico continua | Diego |
+| P-08 | Eventos presos em `PROCESSING` | Verificar no começo de cada ciclo e tratar como falha, sujeita a retry. A tentativa é contada na reserva | Diego |
 | P-09 | Webhook inativo ou removido | Inativo retém os eventos pendentes; removido apaga eventos e histórico | Marcos, Bruno |
-| P-10 | Proteção da secret em repouso | Cifrar com AES-256-GCM, com chave em variável de ambiente. A troca dessa chave ainda precisa de procedimento (FDD-RISCO-09) | Sofia |
-| P-11 | Tamanho da resposta guardada | Guardar até 2KB do corpo da resposta do cliente | Sofia, Marcos |
+| P-10 | Proteção da secret em repouso | Cifrar com AES-256-GCM, com chave em `WEBHOOK_SECRET_ENCRYPTION_KEY`. A troca dessa chave ainda precisa de procedimento (FDD-RISCO-09) | Sofia |
+| P-11 | Tamanho da resposta guardada | Ler e guardar no máximo 2KB do corpo da resposta, descartando o resto sem carregá-lo na memória | Sofia, Marcos |
 | P-12 | Métricas e tracing sem stack no projeto | Derivar métricas de logs do Pino e correlacionar por `eventId` | Diego |
 | P-13 | Forma de envio do lote | Enviar um evento por vez, em lotes de até 20. É simples e segue a ordem de criação, mas um cliente lento atrasa os demais (FDD-RISCO-02) | Diego |
 | P-14 | Nova rotação durante as 24 horas de transição | Recusar com `WEBHOOK_ROTATION_IN_PROGRESS`, para não invalidar antes da hora a secret ainda em uso | Sofia |
+
+### Perguntas ao time
+
+Estes pontos surgiram ao simular a implementação contra o código. A reunião não tratou deles, e este FDD **não propõe resposta**.
+
+| ID | Situação | Pergunta | Quem responde |
+| --- | --- | --- | --- |
+| FDD-Q-01 | Eventos em retry são mais antigos e passam na frente dos novos. Um cliente fora do ar com 100 eventos vencidos pode bloquear os demais por cerca de 17 minutos | Como impedir que um cliente monopolize o worker? | Diego |
+| FDD-Q-02 | `changeStatus` lê o pedido e o atualiza só por `id`, sem trava. Duas requisições simultâneas podem fazer a mesma transição, baixar o estoque duas vezes e gerar dois eventos com `event_id` diferentes | Corrigir essa concorrência, que já existe no código, antes de lançar os webhooks? | Bruno, Larissa |
+| FDD-Q-03 | A mesma URL pode ser cadastrada mais de uma vez e receber tudo em dobro. Cada webhook também soma uma inserção à transação do pedido | Bloquear URL repetida? Definir um máximo por customer? | Marcos, Bruno |
+| FDD-Q-04 | Um webhook reativado dispara de uma vez os eventos retidos (P-09). O replay de um webhook inativo devolve `202`, mas nada é enviado | Eventos retidos expiram? O replay deve ser recusado? | Marcos, Diego |
+| FDD-Q-05 | O índice `(status, createdAt)` não cobre `nextAttemptAt`. Com muitos eventos aguardando retry, cada consulta percorre todos eles | Manter o índice citado em `[09:08] Diego` ou incluir `nextAttemptAt`? | Diego |
 
 ## Contexto e motivação técnica
 
@@ -86,7 +98,7 @@ Quatro tabelas novas, a adicionar em [`prisma/schema.prisma`](../prisma/schema.p
 | `orderId` | UUID | **Sem FK**, pois `OrderService.delete` pode excluir um pedido cancelado com eventos pendentes |
 | `payload` | `MediumText` | JSON já serializado |
 | `status` | enum | `PENDING`, `PROCESSING`, `DELIVERED`, `FAILED` |
-| `attempts` | `Int` | Envios já feitos, com padrão `0` |
+| `attempts` | `Int` | Envios iniciados no ciclo atual de retry, com padrão `0`. O replay zera |
 | `nextAttemptAt` | `DateTime` | Padrão `now()` |
 | `createdAt`, `updatedAt`, `deliveredAt` | `DateTime` | |
 
@@ -102,7 +114,7 @@ Uma linha por tentativa, para atender ao histórico pedido em `[09:34] Marcos`.
 | --- | --- | --- |
 | `id` | UUID | |
 | `webhookId`, `eventId` | UUID | FKs para `webhooks` e `webhook_outbox` |
-| `attempt` | `Int` | Número do envio, a partir de 1 |
+| `attempt` | `Int` | Número do envio, a partir de 1. É cumulativo e **continua após o replay** (P-07) |
 | `success` | `Boolean` | |
 | `responseStatus` | `Int`, opcional | Nulo em timeout ou erro de rede |
 | `responseBody` | `Text`, opcional | Truncado em 2KB (P-11) |
@@ -132,7 +144,7 @@ stateDiagram-v2
     PENDING --> PROCESSING: worker reserva
     PROCESSING --> DELIVERED: resposta 2xx
     PROCESSING --> PENDING: falha com retentativa restante
-    PROCESSING --> PENDING: worker reiniciado (P-08)
+    PROCESSING --> PENDING: envio interrompido (P-08)
     PROCESSING --> FAILED: retentativas esgotadas
     FAILED --> PENDING: replay por ADMIN
     DELIVERED --> [*]
@@ -165,16 +177,17 @@ A função não faz chamadas de rede.
 
 ### FDD-FLUXO-02: Processamento pelo worker
 
-Ao iniciar, o worker devolve para `PENDING` toda linha em `PROCESSING` (P-08). Com um único worker, essas linhas só podem ser sobras de uma execução interrompida. `attempts` não muda, porque o resultado do envio é desconhecido.
+O worker repete o ciclo abaixo, com pausa de 2 segundos (`[09:09] Diego`):
 
-Depois, repete o ciclo com pausa de 2 segundos (`[09:09] Diego`):
-
-1. Busca até 20 eventos com `status = PENDING`, `nextAttemptAt <= agora` e webhook ativo, em ordem de `createdAt`. A reunião pediu apenas "batch pequeno" (`[09:08] Diego`); o valor 20 é parte da P-13.
-2. Para cada evento, um por vez (P-13):
-   1. **Reserva:** muda de `PENDING` para `PROCESSING` com `updateMany` condicionado ao status. Se nenhuma linha mudar, pula o evento.
-   2. **Assinatura:** calcula o HMAC sobre o payload gravado.
+1. **Recupera envios interrompidos (P-08).** Com um único worker enviando um evento por vez, nenhuma linha deveria estar em `PROCESSING` no começo do ciclo. Se houver, o worker caiu durante o envio ou não conseguiu gravar o resultado. O caso é tratado como falha, com o código `WEBHOOK_DELIVERY_INTERRUPTED`, e segue as regras de retry.
+2. Busca até 20 eventos com `status = PENDING`, `nextAttemptAt <= agora` e webhook ativo, em ordem de `createdAt`. A reunião pediu apenas "batch pequeno" (`[09:08] Diego`); o valor 20 é parte da P-13.
+3. Para cada evento, um por vez (P-13):
+   1. **Reserva:** muda de `PENDING` para `PROCESSING` com `updateMany` condicionado ao status, e **incrementa `attempts` na mesma operação**. Se nenhuma linha mudar, pula o evento.
+   2. **Assinatura:** decifra a secret atual e calcula o HMAC sobre o payload gravado. Se `previousSecretExpiresAt` ainda não passou **neste momento**, assina também com a anterior (P-03). A verificação se repete a cada envio, inclusive nas retentativas.
    3. **Envio:** faz o `POST` com timeout de 10 segundos (`[09:42] Diego`).
-   4. **Registro:** em uma transação, grava a linha em `webhook_deliveries`, incrementa `attempts` e atualiza o estado do evento.
+   4. **Registro:** em uma transação, grava a linha em `webhook_deliveries` e atualiza o estado do evento.
+
+Contar a tentativa na reserva garante que um evento capaz de derrubar o worker também esgote as retentativas e chegue à DLQ, em vez de causar quedas em ciclo.
 
 ```mermaid
 sequenceDiagram
@@ -200,11 +213,11 @@ Em `SIGINT` ou `SIGTERM`, o worker para de buscar eventos, conclui o envio em an
 
 ### FDD-FLUXO-03: Retry
 
-É falha qualquer resposta fora de `2xx`, inclusive redirecionamentos, que não são seguidos (P-04). Timeout e erro de rede também são falhas.
+É falha qualquer resposta fora de `2xx`, inclusive redirecionamentos, que não são seguidos (P-04). Timeout, erro de rede e envio interrompido também são falhas.
 
 Ao envio inicial seguem-se até 5 retentativas ([ADR-003](adrs/ADR-003-retry-com-backoff-exponencial-e-dlq.md)):
 
-| Envios já feitos | Próximo passo | Espera |
+| Envios iniciados (`attempts`) | Próximo passo | Espera |
 | --- | --- | --- |
 | 1 | Retentativa 1 | 1 min |
 | 2 | Retentativa 2 | 5 min |
@@ -226,7 +239,7 @@ O replay (`[09:18] Diego`) também usa uma transação:
 1. Busca a linha da DLQ. Se não existir, devolve `WEBHOOK_DEAD_LETTER_NOT_FOUND`.
 2. Se `replayedAt` já estiver preenchido, devolve `WEBHOOK_DEAD_LETTER_ALREADY_REPLAYED`.
 3. Se o motivo for payload acima do limite, devolve `WEBHOOK_PAYLOAD_TOO_LARGE`, pois o conteúdo não muda.
-4. Muda o evento para `PENDING`, com `attempts = 0` e `nextAttemptAt = agora` (P-07).
+4. Muda o evento para `PENDING`, com `attempts = 0` e `nextAttemptAt = agora` (P-07). A numeração em `webhook_deliveries` não recomeça: o primeiro envio após o replay é o 7 se os 6 anteriores falharam.
 5. Preenche `replayedAt` e `replayedById`.
 
 Depois do commit, registra em log quem executou o replay (`[09:36] Sofia`). Se o evento falhar de novo até o fim, uma nova linha é criada na DLQ.
@@ -545,6 +558,7 @@ Aparecem em `webhook_deliveries`, na DLQ e nos logs, e não como resposta HTTP. 
 | `WEBHOOK_DELIVERY_TIMEOUT` | Sem resposta em 10 segundos | Retry |
 | `WEBHOOK_DELIVERY_HTTP_ERROR` | Resposta fora de `2xx` | Retry |
 | `WEBHOOK_DELIVERY_NETWORK_ERROR` | Falha de DNS, conexão ou TLS | Retry |
+| `WEBHOOK_DELIVERY_INTERRUPTED` | O worker caiu ou não gravou o resultado do envio (P-08) | Retry |
 | `WEBHOOK_SECRET_REQUIRED` | Secret ausente ou impossível de decifrar | Retry, com log de erro |
 
 `WEBHOOK_NOT_FOUND`, `WEBHOOK_INVALID_URL` e `WEBHOOK_SECRET_REQUIRED` foram citados em `[09:28] Bruno`; os demais seguem o mesmo prefixo. Como a secret é gerada por nós, `WEBHOOK_SECRET_REQUIRED` só faz sentido como falha interna.
@@ -553,14 +567,14 @@ Aparecem em `webhook_deliveries`, na DLQ e nos logs, e não como resposta HTTP. 
 
 | ID | Estratégia | Definição |
 | --- | --- | --- |
-| FDD-RES-01 | Timeout | 10 segundos por envio, incluindo a leitura da resposta (`[09:42] Diego`) |
+| FDD-RES-01 | Timeout | 10 segundos por envio (`[09:42] Diego`). O resultado depende do status recebido nesse prazo. A leitura do corpo para em 2KB (P-11) ou no fim do prazo, sem mudar o resultado |
 | FDD-RES-02 | Retry e backoff | 1m, 5m, 30m, 2h e 12h (`[09:17] Larissa`) |
 | FDD-RES-03 | Fallback | DLQ com replay manual (`[09:18] Diego`) |
 | FDD-RES-04 | Isolamento de processo | A queda da API não interrompe o worker, e vice-versa (`[09:11] Diego`) |
-| FDD-RES-05 | Recuperação após queda | Eventos em `PROCESSING` voltam para a fila (P-08) |
-| FDD-RES-06 | Isolamento de falhas no ciclo | Erro em um evento é registrado e não encerra o worker |
+| FDD-RES-05 | Recuperação após interrupção | Eventos em `PROCESSING` são tratados como falha no começo de cada ciclo (P-08) |
+| FDD-RES-06 | Isolamento de falhas no ciclo | Erro em um evento é registrado e não encerra o worker. Se o resultado não foi gravado, o próximo ciclo recupera o evento |
 
-A recuperação após queda pode repetir um envio já recebido pelo cliente, o que é coerente com a garantia at-least-once.
+A recuperação após interrupção pode repetir um envio já recebido pelo cliente, o que é coerente com a garantia at-least-once.
 
 ## Observabilidade
 
@@ -596,6 +610,8 @@ O worker usa `logger.child({ component: 'webhook-worker' })` para se diferenciar
 | Entradas na DLQ | `webhook_dead_lettered` | Falhas permanentes |
 | Envios por webhook por minuto | Logs de entrega | Insumo para decidir sobre limite de envios (`[09:39] Larissa`) |
 
+**`lagMs`** é o tempo entre o `createdAt` da outbox e o início do envio. Só `attempt = 1` entra na métrica de latência. Como a numeração não recomeça no replay, reenvios manuais não a distorcem.
+
 **Evento vencido** é o que está em `PENDING`, com `nextAttemptAt` no passado e webhook ativo. A espera é contada a partir de `nextAttemptAt`. Eventos aguardando retentativa ou de webhooks inativos ficam de fora, pois podem esperar horas com o worker saudável.
 
 `webhook_worker_cycle` precisa de nível `debug`. Para usar suas métricas em produção com `LOG_LEVEL=info`, emita-o como `info` uma vez por minuto.
@@ -620,9 +636,9 @@ O `requestId` criado em [`src/middlewares/request-logger.middleware.ts`](../src/
 | FDD-INT-06 | [`src/app.ts`](../src/app.ts) | `buildControllers` monta repository, service e controller de webhooks |
 | FDD-INT-07 | [`src/routes/index.ts`](../src/routes/index.ts) | Registra `/webhooks` e `/admin/webhooks` e inclui o controller no tipo `Controllers` |
 | FDD-INT-08 | [`src/shared/logger/index.ts`](../src/shared/logger/index.ts) | Acrescenta `secret`, `previousSecret`, `*.secret` e `*.previousSecret` a `redactPaths`. O padrão com `*` cobre um único nível, então o módulo também **nunca registra o objeto webhook inteiro**, apenas os campos da tabela de logs |
-| FDD-INT-09 | [`src/config/env.ts`](../src/config/env.ts) | Acrescenta a chave de cifragem (P-10). O worker também precisará de `JWT_SECRET`, exigido na carga do arquivo |
+| FDD-INT-09 | [`src/config/env.ts`](../src/config/env.ts) e [`.env.example`](../.env.example) | Acrescenta `WEBHOOK_SECRET_ENCRYPTION_KEY` (P-10), também necessária no ambiente de testes. O worker precisará ainda de `JWT_SECRET`, exigido na carga do arquivo |
 | FDD-INT-10 | [`src/config/database.ts`](../src/config/database.ts) | Sem alteração. O worker importa o `prisma`, que é uma instância própria em outro processo (`[09:30] Bruno`) |
-| FDD-INT-11 | [`package.json`](../package.json) | Script `worker` (`[09:11] Larissa`) |
+| FDD-INT-11 | [`package.json`](../package.json) | Scripts `worker` (`[09:11] Larissa`) e `worker:dev` |
 
 ### Arquivos novos (a criar)
 
@@ -658,6 +674,25 @@ export class WebhookInvalidUrlError extends BadRequestError {
 }
 ```
 
+### Chave de cifragem e formato da secret
+
+Detalhes da P-10, pendentes da validação da Sofia:
+
+- **Variável:** `WEBHOOK_SECRET_ENCRYPTION_KEY`, com 32 bytes em base64, validada em `env.ts`.
+- **Valor na coluna:** `v1:<iv>:<tag>:<texto cifrado>`, com as três partes em base64 e um IV novo a cada gravação. Cabe em `VarChar(255)`.
+- **Prefixo `v1`:** identifica a chave usada e deixa espaço para uma troca futura (FDD-RISCO-09).
+
+### Scripts do worker
+
+Seguem o par `dev` e `start` já existente:
+
+```json
+{
+  "worker:dev": "tsx watch --env-file=.env src/worker.ts",
+  "worker": "node --env-file=.env dist/worker.js"
+}
+```
+
 ### Validação da URL
 
 O schema Zod verifica se `url` é uma URL válida, e o service verifica o `https` (P-06). A divisão é necessária porque [`src/middlewares/validate.middleware.ts`](../src/middlewares/validate.middleware.ts) converte toda falha de schema em `VALIDATION_ERROR`. **Esse ponto difere da fala da Sofia, que previa a regra no Zod (`[09:23] Sofia`).** Se o time preferir seguir a fala, o código devolvido será `VALIDATION_ERROR`.
@@ -672,7 +707,7 @@ A ordem dos middlewares repete a de [`src/modules/users/user.routes.ts`](../src/
 - **Banco:** a migration só cria tabelas e não altera dados existentes.
 - **API:** nenhuma rota atual muda de contrato.
 - **Build:** `tsconfig.build.json` já inclui `src/**/*.ts`, então `src/worker.ts` (a criar) será compilado para `dist/worker.js`.
-- **Ordem de deploy:** migration, API e worker. Entre a API e o worker, os eventos apenas se acumulam.
+- **Ordem de deploy:** variável `WEBHOOK_SECRET_ENCRYPTION_KEY`, migration, API e worker. Sem a variável, `env.ts` encerra o processo, e **a API inteira não sobe**. Entre a API e o worker, os eventos apenas se acumulam.
 - **Instância única:** o deploy do worker não deve sobrepor duas instâncias. A segunda devolveria para a fila os eventos que a primeira está enviando.
 - **Equipe:** a revisão de segurança da Sofia precisa de pelo menos dois dias úteis antes do deploy (`[09:46] Sofia`).
 
@@ -696,6 +731,9 @@ A ordem dos middlewares repete a de [`src/modules/users/user.routes.ts`](../src/
 | FDD-CA-14 | Um payload acima de 64KB vai para a DLQ, e o status do pedido muda normalmente |
 | FDD-CA-15 | Os testes existentes em [`tests/orders.test.ts`](../tests/orders.test.ts) continuam passando |
 | FDD-CA-16 | Uma nova rotação dentro das 24 horas devolve `409`, e as duas secrets vigentes continuam válidas |
+| FDD-CA-17 | Se o worker cair durante o envio ou não gravar o resultado, o evento volta para retry no ciclo seguinte, com a tentativa contada |
+| FDD-CA-18 | Uma resposta muito maior que 2KB não aumenta o uso de memória na mesma proporção, e só 2KB são guardados |
+| FDD-CA-19 | Após um replay, a numeração dos envios continua, e a métrica de latência não muda |
 
 Os testes usam Vitest com banco real, como os atuais. O processador deve receber a função de envio e o relógio como parâmetros, para que os testes simulem respostas e esperas sem rede nem pausas reais. [`tests/setup.ts`](../tests/setup.ts) precisa limpar as novas tabelas.
 
@@ -704,7 +742,7 @@ Os testes usam Vitest com banco real, como os atuais. O processador deve receber
 | ID | Risco | Probabilidade | Impacto | Mitigação |
 | --- | --- | --- | --- | --- |
 | FDD-RISCO-01 | Defeito em `publishWebhookEvent` impede mudanças de status | Baixa | Alto | Função pequena, sem rede, coberta por FDD-CA-01 a 04 |
-| FDD-RISCO-02 | Cliente lento atrasa os demais: um lote de 20 pode levar 200 segundos | Média | Alto | Acompanhar `oldestDueAgeMs`. Se preciso, enviar em paralelo entre webhooks e em sequência dentro de cada um |
+| FDD-RISCO-02 | Cliente lento ou fora do ar atrasa os demais. Um lote de 20 pode levar 200 segundos, e os eventos em retry, por serem mais antigos, passam na frente. Com 100 vencidos, o bloqueio chega a cerca de 17 minutos | Média | Alto | Acompanhar `oldestDueAgeMs`. A solução depende da resposta à FDD-Q-01 |
 | FDD-RISCO-03 | Worker parado sem ninguém perceber | Média | Alto | Alerta quando `webhook_worker_cycle` deixa de aparecer. Um worker parado não emite métricas, então a ausência do log é o sinal |
 | FDD-RISCO-04 | Vazamento de secret | Baixa | Alto | Secret por endpoint, rotação, cifragem e ocultação nos logs |
 | FDD-RISCO-05 | Usuário autenticado age sobre webhooks de outro customer. Além de alterar o cadastro, ele pode rotacionar a secret, **recebê-la na resposta** e forjar notificações; trocar a URL e desviar dados de pedidos; e ler payloads no histórico | Média | Alto | A reunião aceitou qualquer role autenticada por enquanto (`[09:37] Sofia`), mas sem discutir esses efeitos. Registrar `userId` nas alterações ajuda a investigar, não a impedir. **A Sofia deve confirmar se o risco é aceitável no lançamento** |
@@ -712,3 +750,4 @@ Os testes usam Vitest com banco real, como os atuais. O processador deve receber
 | FDD-RISCO-07 | URL cadastrada aponta para a rede interna. Como o histórico guarda até 2KB da resposta (P-11), quem cadastra a URL poderia **ler respostas de serviços internos** | Baixa | Alto | Não foi discutido na reunião. A exigência de `https` e a recusa de redirecionamentos reduzem o risco, mas não o eliminam. **A Sofia deve decidir** se bloqueamos endereços internos e se o corpo da resposta deve ser guardado |
 | FDD-RISCO-08 | Crescimento contínuo da outbox e das entregas | Alta | Médio | Índices desde o início. O arquivamento é trabalho futuro (`[09:08] Diego`) |
 | FDD-RISCO-09 | Vazamento ou perda da chave de cifragem (P-10) expõe ou inutiliza todas as secrets | Baixa | Alto | Não há procedimento de troca definido. **A Sofia deve definir** como guardar a chave e como cifrar de novo as secrets existentes |
+| FDD-RISCO-10 | Requisições simultâneas geram a mesma transição duas vezes, com eventos que o cliente não consegue deduplicar | Baixa | Alto | Problema já existente em `changeStatus`. Depende da resposta à FDD-Q-02 |

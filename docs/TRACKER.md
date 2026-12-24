@@ -13,10 +13,10 @@ Este documento liga cada item do pacote à sua origem: uma fala em [`TRANSCRICAO
 
 | Medida | Valor |
 | --- | --- |
-| Linhas | 221 |
-| Fonte `TRANSCRICAO` | 197 (89%) |
-| Fonte `CODIGO` | 24 (11%) |
-| Itens derivados | 35 |
+| Linhas | 231 |
+| Fonte `TRANSCRICAO` | 205 (89%) |
+| Fonte `CODIGO` | 26 (11%) |
+| Itens derivados | 45 |
 | Propostas pendentes | 14 |
 
 ## PRD
@@ -154,14 +154,19 @@ Este documento liga cada item do pacote à sua origem: uma fala em [`TRANSCRICAO
 | P-04 | docs/FDD.md | Proposta pendente | Só `2xx` conta como sucesso | TRANSCRICAO | [09:42] Diego |
 | P-05 | docs/FDD.md | Proposta pendente | Payload acima de 64KB vai para a DLQ sem desfazer o status | TRANSCRICAO | [09:24] Larissa; [09:40] Bruno |
 | P-06 | docs/FDD.md | Proposta pendente | Verificar `https` no service | TRANSCRICAO | [09:23] Sofia; [09:28] Bruno |
-| P-07 | docs/FDD.md | Proposta pendente | Replay mantém o `X-Event-Id` e zera a contagem | TRANSCRICAO | [09:18] Diego |
-| P-08 | docs/FDD.md | Proposta pendente | Devolver eventos em `PROCESSING` para a fila ao iniciar | TRANSCRICAO | [09:08] Diego |
+| P-07 | docs/FDD.md | Proposta pendente | Replay mantém o `X-Event-Id`, reinicia o retry e continua a numeração | TRANSCRICAO | [09:18] Diego |
+| P-08 | docs/FDD.md | Proposta pendente | Tratar eventos presos em `PROCESSING` como falha a cada ciclo | TRANSCRICAO | [09:08] Diego |
 | P-09 | docs/FDD.md | Proposta pendente | Efeitos de desativar e de remover um webhook | TRANSCRICAO | [09:21] Bruno; [09:33] Bruno |
 | P-10 | docs/FDD.md | Proposta pendente | Cifrar a secret em repouso | TRANSCRICAO | [09:20] Sofia |
-| P-11 | docs/FDD.md | Proposta pendente | Guardar até 2KB da resposta do cliente | TRANSCRICAO | [09:34] Marcos |
+| P-11 | docs/FDD.md | Proposta pendente | Ler e guardar no máximo 2KB da resposta do cliente | TRANSCRICAO | [09:34] Marcos |
 | P-12 | docs/FDD.md | Proposta pendente | Métricas e tracing a partir dos logs do Pino | CODIGO | `src/shared/logger/index.ts` |
 | P-13 | docs/FDD.md | Proposta pendente | Enviar um evento por vez, em lotes de até 20 | TRANSCRICAO | [09:08] Diego; [09:12] Diego |
 | P-14 | docs/FDD.md | Proposta pendente | Recusar nova rotação durante as 24 horas de transição | TRANSCRICAO | [09:21] Sofia |
+| FDD-Q-01 | docs/FDD.md | Questão em aberto (derivado) | Como impedir que um cliente monopolize o worker | TRANSCRICAO | [09:12] Diego |
+| FDD-Q-02 | docs/FDD.md | Questão em aberto (derivado) | Concorrência já existente em `changeStatus` | CODIGO | `src/modules/orders/order.service.ts` |
+| FDD-Q-03 | docs/FDD.md | Questão em aberto (derivado) | URL repetida e máximo de webhooks por customer | TRANSCRICAO | [09:31] Marcos |
+| FDD-Q-04 | docs/FDD.md | Questão em aberto (derivado) | Eventos retidos e replay de webhook inativo | TRANSCRICAO | [09:21] Bruno; [09:18] Diego |
+| FDD-Q-05 | docs/FDD.md | Questão em aberto (derivado) | Índice da outbox sem `nextAttemptAt` | TRANSCRICAO | [09:08] Diego |
 | FDD-OBJ-01 | docs/FDD.md | Objetivo técnico | Evento na mesma transação da mudança de status | TRANSCRICAO | [09:40] Bruno |
 | FDD-OBJ-02 | docs/FDD.md | Objetivo técnico | Primeiro envio em menos de 10 segundos | TRANSCRICAO | [09:02] Marcos |
 | FDD-OBJ-03 | docs/FDD.md | Objetivo técnico | Isolar a operação de pedidos dos clientes | TRANSCRICAO | [09:04] Bruno |
@@ -208,11 +213,12 @@ Este documento liga cada item do pacote à sua origem: uma fala em [`TRANSCRICAO
 | FDD-ERRO-09 | docs/FDD.md | Código de erro (derivado) | `WEBHOOK_DELIVERY_NETWORK_ERROR` | TRANSCRICAO | [09:14] Larissa |
 | FDD-ERRO-10 | docs/FDD.md | Código de erro | `WEBHOOK_SECRET_REQUIRED` | TRANSCRICAO | [09:28] Bruno |
 | FDD-ERRO-11 | docs/FDD.md | Código de erro (derivado) | `WEBHOOK_ROTATION_IN_PROGRESS` | TRANSCRICAO | [09:21] Sofia |
+| FDD-ERRO-12 | docs/FDD.md | Código de erro (derivado) | `WEBHOOK_DELIVERY_INTERRUPTED` | TRANSCRICAO | [09:08] Diego |
 | FDD-RES-01 | docs/FDD.md | Resiliência | Timeout de 10 segundos | TRANSCRICAO | [09:42] Diego |
 | FDD-RES-02 | docs/FDD.md | Resiliência | Backoff de 1m, 5m, 30m, 2h e 12h | TRANSCRICAO | [09:17] Larissa |
 | FDD-RES-03 | docs/FDD.md | Resiliência | DLQ com replay manual | TRANSCRICAO | [09:18] Diego |
 | FDD-RES-04 | docs/FDD.md | Resiliência | API e worker em processos separados | TRANSCRICAO | [09:11] Diego |
-| FDD-RES-05 | docs/FDD.md | Resiliência (derivado) | Recuperação de eventos após queda do worker | TRANSCRICAO | [09:08] Diego |
+| FDD-RES-05 | docs/FDD.md | Resiliência (derivado) | Recuperação de envios interrompidos | TRANSCRICAO | [09:08] Diego |
 | FDD-RES-06 | docs/FDD.md | Resiliência (derivado) | Erro em um evento não encerra o worker | TRANSCRICAO | [09:11] Diego |
 | FDD-OBS-01 | docs/FDD.md | Observabilidade | Logs com Pino, sem biblioteca nova | TRANSCRICAO | [09:29] Bruno |
 | FDD-OBS-02 | docs/FDD.md | Observabilidade | Registro de quem executou o replay | TRANSCRICAO | [09:36] Sofia |
@@ -228,7 +234,7 @@ Este documento liga cada item do pacote à sua origem: uma fala em [`TRANSCRICAO
 | FDD-INT-08 | docs/FDD.md | Integração | Ocultação de secrets nos logs | CODIGO | `src/shared/logger/index.ts` |
 | FDD-INT-09 | docs/FDD.md | Integração | Chave de cifragem na configuração | CODIGO | `src/config/env.ts` |
 | FDD-INT-10 | docs/FDD.md | Integração | `PrismaClient` próprio no processo do worker | CODIGO | `src/config/database.ts` |
-| FDD-INT-11 | docs/FDD.md | Integração | Script `worker` | CODIGO | `package.json` |
+| FDD-INT-11 | docs/FDD.md | Integração | Scripts `worker` e `worker:dev` | CODIGO | `package.json` |
 | FDD-INT-12 | docs/FDD.md | Integração | Validação de URL dividida entre schema e service | CODIGO | `src/middlewares/validate.middleware.ts` |
 | FDD-INT-13 | docs/FDD.md | Integração | Ordem dos middlewares nas rotas de admin | CODIGO | `src/modules/users/user.routes.ts` |
 | FDD-DEP-01 | docs/FDD.md | Dependência | Node 20 ou superior e nenhuma biblioteca nova | CODIGO | `package.json` |
@@ -250,6 +256,9 @@ Este documento liga cada item do pacote à sua origem: uma fala em [`TRANSCRICAO
 | FDD-CA-14 | docs/FDD.md | Critério de Aceite (derivado) | Payload acima de 64KB não impede a mudança de status | TRANSCRICAO | [09:24] Larissa |
 | FDD-CA-15 | docs/FDD.md | Critério de Aceite | Testes atuais de pedidos continuam passando | CODIGO | `tests/orders.test.ts` |
 | FDD-CA-16 | docs/FDD.md | Critério de Aceite (derivado) | Nova rotação dentro das 24 horas é recusada | TRANSCRICAO | [09:21] Sofia |
+| FDD-CA-17 | docs/FDD.md | Critério de Aceite (derivado) | Envio interrompido volta para retry, com a tentativa contada | TRANSCRICAO | [09:08] Diego |
+| FDD-CA-18 | docs/FDD.md | Critério de Aceite (derivado) | Resposta grande não esgota a memória do worker | TRANSCRICAO | [09:34] Marcos |
+| FDD-CA-19 | docs/FDD.md | Critério de Aceite (derivado) | Numeração dos envios continua após o replay | TRANSCRICAO | [09:18] Diego |
 | FDD-RISCO-01 | docs/FDD.md | Risco | Defeito na publicação impede mudanças de status | TRANSCRICAO | [09:40] Bruno |
 | FDD-RISCO-02 | docs/FDD.md | Risco (derivado) | Cliente lento atrasa os demais | TRANSCRICAO | [09:12] Diego; [09:42] Diego |
 | FDD-RISCO-03 | docs/FDD.md | Risco (derivado) | Worker parado sem ninguém perceber | TRANSCRICAO | [09:11] Diego |
@@ -259,3 +268,4 @@ Este documento liga cada item do pacote à sua origem: uma fala em [`TRANSCRICAO
 | FDD-RISCO-07 | docs/FDD.md | Risco (derivado) | URL aponta para a rede interna e o histórico expõe a resposta | TRANSCRICAO | [09:31] Marcos; [09:34] Marcos |
 | FDD-RISCO-08 | docs/FDD.md | Risco | Crescimento contínuo das tabelas | TRANSCRICAO | [09:07] Bruno; [09:08] Diego |
 | FDD-RISCO-09 | docs/FDD.md | Risco (derivado) | Vazamento ou perda da chave de cifragem | TRANSCRICAO | [09:20] Sofia |
+| FDD-RISCO-10 | docs/FDD.md | Risco (derivado) | Requisições simultâneas geram a mesma transição duas vezes | CODIGO | `src/modules/orders/order.service.ts` |

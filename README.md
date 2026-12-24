@@ -31,6 +31,7 @@ A IA produziu uma etapa por vez e apresentou o resultado com os pontos duvidosos
 7. **Revisão crítica:** duas revisões dirigidas, primeiro só com a lista de achados e depois com as correções.
 8. **README:** este registro.
 9. **Checklist final:** conferência dos critérios de aceite do enunciado, um a um, sobre a versão publicada.
+10. **Revisão de implementação:** leitura do FDD contra o código, simulando retry, evento duplicado e queda do worker.
 
 Três regras valeram para todos os documentos:
 
@@ -40,7 +41,7 @@ Três regras valeram para todos os documentos:
 
 ## Prompts customizados
 
-Os dois prompts abaixo conduziram a revisão crítica. Eles foram rascunhados pela própria IA, e eu os adotei sem alterações.
+Os três primeiros prompts foram rascunhados pela própria IA, e eu os adotei sem alterações. O terceiro foi escrito a meu pedido, com base no que a IA conhecia do meu perfil. O quarto é meu, como enviei.
 
 **1. Revisão de segurança no papel de uma participante da reunião**
 
@@ -58,11 +59,36 @@ repetido no documento errado e afirmações sem origem. Mostre os trechos lado a
 e proponha a correção mínima para cada caso.
 ```
 
-Três escolhas tornaram esses prompts úteis: um ponto de vista definido, a exigência de citar o trecho e a separação entre achar e corrigir. Com a lista em mãos, deu para distinguir o que era erro do documento do que era decisão do time.
+**3. Revisão do FDD por quem vai implementar**
+
+```text
+leia o FDD como se você fosse o dev que vai pegar essa feature amanhã. eu já
+trabalho com microsserviços de webhook, então não precisa explicar conceito.
+
+quero saber onde eu travaria: o que falta definir, o que está ambíguo e o que
+quebraria em produção com retry, evento duplicado e worker reiniciando.
+
+confere contra o código real (order.service.ts, schema.prisma, env.ts) e não só
+contra o texto. para cada ponto, me diga o trecho, o que aconteceria na prática e
+se é erro do documento ou decisão que o time ainda precisa tomar.
+
+não inventa requisito que não veio da reunião. lista primeiro, corrige só depois
+que eu aprovar.
+```
+
+**4. Pergunta direta sobre a entrega**
+
+```text
+o que foi desenvolvido atendeu todos os requisitos do desafio?
+```
+
+A resposta à quarta separou o que estava conferido do que não dava para garantir e levou à checklist final.
+
+Três escolhas tornaram os prompts de revisão úteis: um ponto de vista definido, a exigência de citar o trecho e a separação entre achar e corrigir. Com a lista em mãos, deu para distinguir o que era erro do documento do que era decisão do time.
 
 ## Iterações e ajustes
 
-Foram **quatro ciclos principais**: a redação com revisão a cada etapa, a revisão crítica com 15 achados, a rodada de correções e a checklist final. Os ajustes mais relevantes foram:
+Foram **cinco ciclos principais**: a redação com revisão a cada etapa, a revisão crítica com 15 achados, a rodada de correções, a checklist final e a revisão de implementação, com 11 achados. Os ajustes mais relevantes foram:
 
 | Problema | Como apareceu | Ajuste |
 | --- | --- | --- |
@@ -74,12 +100,16 @@ Foram **quatro ciclos principais**: a redação com revisão a cada etapa, a rev
 | **O mesmo alerta não detectaria um worker parado**, que não emite métricas | Rodada de correções | O sinal passou a ser a ausência do log de ciclo |
 | **Escolha técnica sem marcação.** O envio em sequência parecia decisão da reunião | Revisão de consistência | Virou a proposta P-13 |
 | **Contratos incompletos.** Só dois endpoints mostravam requisição e resposta, embora a contagem de endpoints passasse | Checklist final | Todos ganharam exemplo de requisição, com a resposta correspondente |
+| **Evento preso.** Se o worker não gravasse o resultado de um envio, o evento só voltaria à fila no próximo reinício | Revisão de implementação | A recuperação ocorre a cada ciclo, e a tentativa é contada antes do envio |
+| **Replay distorcia a métrica de latência** e repetia a numeração no histórico | Revisão de implementação | A numeração dos envios passou a ser contínua |
+| **Concorrência já existente no código.** Duas requisições simultâneas podem gerar eventos impossíveis de deduplicar | Revisão de implementação | Registrada como pergunta ao time, pois o código não pode ser alterado |
 
 O padrão se repetiu: a primeira versão parecia completa, e os scripts passavam. Os problemas de conteúdo só apareceram na releitura crítica.
 
 ### O que continua em aberto
 
 - As propostas **P-01 a P-14** dependem de validação do time.
+- As perguntas **FDD-Q-01 a FDD-Q-05** ainda não têm resposta proposta.
 - Quatro temas pedem decisão da Sofia: acesso ao CRUD no lançamento, URLs que apontem para a rede interna, troca da chave de cifragem e revogação imediata de uma secret vazada.
 - O desenho não foi implementado nem testado, pois a entrega é só documental.
 
