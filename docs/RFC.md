@@ -4,7 +4,7 @@
 | --- | --- |
 | **Autor** | Matheus Marçal |
 | **Status** | Em revisão |
-| **Data** | Não informada na transcrição, que registra apenas "quinta-feira" |
+| **Data** | 2026-12-24 (elaboração deste RFC). A data da reunião não consta na transcrição |
 | **Revisores** | Larissa (Tech Lead), Marcos (Product Manager), Bruno (Engenheiro Pleno, Pedidos), Diego (Engenheiro Sênior, Plataforma), Sofia (Engenheira de Segurança) |
 | **Origem** | Reunião técnica registrada em [`TRANSCRICAO.md`](../TRANSCRICAO.md) |
 

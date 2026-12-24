@@ -265,7 +265,13 @@ Sem o passo 1, uma segunda rotação descartaria a secret que o cliente talvez a
 
 ### FDD-CONTRATO-01: Cadastrar webhook
 
-`POST /api/v1/webhooks`
+**Requisição**
+
+```http
+POST /api/v1/webhooks HTTP/1.1
+Authorization: Bearer <token>
+Content-Type: application/json
+```
 
 O `customerId` vai no corpo, pois o JWT identifica o usuário, e não o customer (`[09:32] Larissa`).
 
@@ -300,7 +306,12 @@ A `secret` só aparece nesta resposta e na de rotação.
 
 ### FDD-CONTRATO-02: Listar webhooks de um customer
 
-`GET /api/v1/webhooks?customerId=6f1c1a52-3c0e-4a57-9d6e-0b8f5a2e7c11&page=1&pageSize=20`
+**Requisição**
+
+```http
+GET /api/v1/webhooks?customerId=6f1c1a52-3c0e-4a57-9d6e-0b8f5a2e7c11&page=1&pageSize=20 HTTP/1.1
+Authorization: Bearer <token>
+```
 
 `customerId` é obrigatório. A paginação segue [`src/shared/http/response.ts`](../src/shared/http/response.ts).
 
@@ -325,7 +336,13 @@ A `secret` só aparece nesta resposta e na de rotação.
 
 ### FDD-CONTRATO-03: Editar webhook
 
-`PATCH /api/v1/webhooks/:id`
+**Requisição**
+
+```http
+PATCH /api/v1/webhooks/b7e0a9d4-52a1-4a0b-8f0c-3d1f6c9e2a75 HTTP/1.1
+Authorization: Bearer <token>
+Content-Type: application/json
+```
 
 Aceita `url`, `events` e `active`, todos opcionais. A nova URL vale também para eventos já pendentes. A nova lista de `events` vale só para as próximas mudanças de status.
 
@@ -351,7 +368,12 @@ Aceita `url`, `events` e `active`, todos opcionais. A nova URL vale também para
 
 ### FDD-CONTRATO-04: Remover webhook
 
-`DELETE /api/v1/webhooks/:id`
+**Requisição**
+
+```http
+DELETE /api/v1/webhooks/b7e0a9d4-52a1-4a0b-8f0c-3d1f6c9e2a75 HTTP/1.1
+Authorization: Bearer <token>
+```
 
 **`204 No Content`**, sem corpo. Remove também os eventos pendentes e o histórico (P-09). Para apenas pausar os envios, use `PATCH` com `"active": false`.
 
@@ -359,7 +381,14 @@ Aceita `url`, `events` e `active`, todos opcionais. A nova URL vale também para
 
 ### FDD-CONTRATO-05: Rotacionar secret
 
-`POST /api/v1/webhooks/:id/rotate-secret`, sem corpo.
+**Requisição**
+
+```http
+POST /api/v1/webhooks/b7e0a9d4-52a1-4a0b-8f0c-3d1f6c9e2a75/rotate-secret HTTP/1.1
+Authorization: Bearer <token>
+```
+
+A requisição não tem corpo.
 
 **`200 OK`**
 
@@ -375,7 +404,12 @@ Aceita `url`, `events` e `active`, todos opcionais. A nova URL vale também para
 
 ### FDD-CONTRATO-06: Consultar histórico de entregas
 
-`GET /api/v1/webhooks/:id/deliveries?page=1&pageSize=100`
+**Requisição**
+
+```http
+GET /api/v1/webhooks/b7e0a9d4-52a1-4a0b-8f0c-3d1f6c9e2a75/deliveries?page=1&pageSize=100 HTTP/1.1
+Authorization: Bearer <token>
+```
 
 Devolve as tentativas mais recentes primeiro. `pageSize` vai até 100, o que atende aos "últimos 100" pedidos em `[09:34] Marcos`.
 
@@ -415,7 +449,14 @@ Devolve as tentativas mais recentes primeiro. `pageSize` vai até 100, o que ate
 
 ### FDD-CONTRATO-07: Reprocessar evento da DLQ
 
-`POST /api/v1/admin/webhooks/dead-letter/:id/replay`, sem corpo. Exige role `ADMIN` (`[09:36] Larissa`).
+**Requisição**
+
+```http
+POST /api/v1/admin/webhooks/dead-letter/e41b7d92-6c08-4f3a-b5d7-28a9c0f61e53/replay HTTP/1.1
+Authorization: Bearer <token>
+```
+
+A requisição não tem corpo. Exige role `ADMIN` (`[09:36] Larissa`).
 
 **`202 Accepted`**: o evento voltou para a fila, mas ainda não foi enviado.
 
@@ -456,6 +497,12 @@ X-Signature: sha256=<hmac em hexadecimal>
   "to_status": "SHIPPED",
   "total_cents": 15990
 }
+```
+
+**Resposta esperada do cliente:** qualquer `2xx`, com ou sem corpo.
+
+```http
+HTTP/1.1 200 OK
 ```
 
 | Header | Semântica | Origem |
@@ -624,7 +671,7 @@ A ordem dos middlewares repete a de [`src/modules/users/user.routes.ts`](../src/
 - **Bibliotecas:** nenhuma nova. O envio usa o `fetch` nativo, a assinatura usa `node:crypto` e os identificadores usam `uuid`, já instalado. O projeto exige Node 20 ou superior.
 - **Banco:** a migration só cria tabelas e não altera dados existentes.
 - **API:** nenhuma rota atual muda de contrato.
-- **Build:** `tsconfig.build.json` já inclui `src/**/*.ts`, então `src/worker.ts` será compilado para `dist/worker.js`.
+- **Build:** `tsconfig.build.json` já inclui `src/**/*.ts`, então `src/worker.ts` (a criar) será compilado para `dist/worker.js`.
 - **Ordem de deploy:** migration, API e worker. Entre a API e o worker, os eventos apenas se acumulam.
 - **Instância única:** o deploy do worker não deve sobrepor duas instâncias. A segunda devolveria para a fila os eventos que a primeira está enviando.
 - **Equipe:** a revisão de segurança da Sofia precisa de pelo menos dois dias úteis antes do deploy (`[09:46] Sofia`).

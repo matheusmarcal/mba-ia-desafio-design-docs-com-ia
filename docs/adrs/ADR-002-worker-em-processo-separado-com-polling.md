@@ -18,7 +18,7 @@ Criar um worker que consulta a outbox **a cada 2 segundos** e roda em **processo
 
 - **Ciclo:** buscar um lote pequeno dos eventos pendentes mais antigos, processar e marcar o resultado (`[09:08] Diego`, `[09:09] Diego`).
 - **Entrypoint:** novo arquivo `src/worker.ts` (a criar), iniciado por `npm run worker` (`[09:11] Larissa`).
-- **Lógica de processamento:** fica no módulo de webhooks, em `webhook.worker.ts` ou `webhook.processor.ts` (`[09:28] Bruno`).
+- **Lógica de processamento:** fica no módulo de webhooks, em `webhook.worker.ts` ou `webhook.processor.ts`, a criar (`[09:28] Bruno`).
 - **Banco:** mesma `DATABASE_URL`, com instância própria de `PrismaClient` (`[09:30] Bruno`). A função `createPrismaClient`, em [`src/config/database.ts`](../../src/config/database.ts), já permite isso.
 - **Concorrência:** um único worker, que processa em ordem de `created_at` (`[09:12] Diego`).
 

@@ -30,6 +30,7 @@ A IA produziu uma etapa por vez e apresentou o resultado com os pontos duvidosos
 6. **Tracker:** mapeamento dos itens, com validação automática das fontes.
 7. **Revisão crítica:** duas revisões dirigidas, primeiro só com a lista de achados e depois com as correções.
 8. **README:** este registro.
+9. **Checklist final:** conferência dos critérios de aceite do enunciado, um a um, sobre a versão publicada.
 
 Três regras valeram para todos os documentos:
 
@@ -61,7 +62,7 @@ Três escolhas tornaram esses prompts úteis: um ponto de vista definido, a exig
 
 ## Iterações e ajustes
 
-Foram **três ciclos principais**: a redação com revisão a cada etapa, a revisão crítica com 15 achados e a rodada de correções. Os ajustes mais relevantes foram:
+Foram **quatro ciclos principais**: a redação com revisão a cada etapa, a revisão crítica com 15 achados, a rodada de correções e a checklist final. Os ajustes mais relevantes foram:
 
 | Problema | Como apareceu | Ajuste |
 | --- | --- | --- |
@@ -72,6 +73,7 @@ Foram **três ciclos principais**: a redação com revisão a cada etapa, a revi
 | **Alerta do worker com defeito.** Dispararia com eventos apenas aguardando retry | Revisão de consistência | A métrica passou a contar só eventos vencidos |
 | **O mesmo alerta não detectaria um worker parado**, que não emite métricas | Rodada de correções | O sinal passou a ser a ausência do log de ciclo |
 | **Escolha técnica sem marcação.** O envio em sequência parecia decisão da reunião | Revisão de consistência | Virou a proposta P-13 |
+| **Contratos incompletos.** Só dois endpoints mostravam requisição e resposta, embora a contagem de endpoints passasse | Checklist final | Todos ganharam exemplo de requisição, com a resposta correspondente |
 
 O padrão se repetiu: a primeira versão parecia completa, e os scripts passavam. Os problemas de conteúdo só apareceram na releitura crítica.
 

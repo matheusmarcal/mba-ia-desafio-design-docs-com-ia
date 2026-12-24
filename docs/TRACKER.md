@@ -232,7 +232,7 @@ Este documento liga cada item do pacote à sua origem: uma fala em [`TRANSCRICAO
 | FDD-INT-12 | docs/FDD.md | Integração | Validação de URL dividida entre schema e service | CODIGO | `src/middlewares/validate.middleware.ts` |
 | FDD-INT-13 | docs/FDD.md | Integração | Ordem dos middlewares nas rotas de admin | CODIGO | `src/modules/users/user.routes.ts` |
 | FDD-DEP-01 | docs/FDD.md | Dependência | Node 20 ou superior e nenhuma biblioteca nova | CODIGO | `package.json` |
-| FDD-DEP-02 | docs/FDD.md | Dependência | Build já compila `src/worker.ts` | CODIGO | `tsconfig.build.json` |
+| FDD-DEP-02 | docs/FDD.md | Dependência | Build já compila `src/worker.ts` (a criar) | CODIGO | `tsconfig.build.json` |
 | FDD-DEP-03 | docs/FDD.md | Dependência | Revisão de segurança antes do deploy | TRANSCRICAO | [09:46] Sofia |
 | FDD-CA-01 | docs/FDD.md | Critério de Aceite | Webhook interessado gera linha `PENDING` | TRANSCRICAO | [09:40] Bruno |
 | FDD-CA-02 | docs/FDD.md | Critério de Aceite | Sem interessado, nenhuma linha é criada | TRANSCRICAO | [09:34] Bruno |
