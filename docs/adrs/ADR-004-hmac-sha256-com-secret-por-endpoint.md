@@ -1,5 +1,8 @@
 # ADR-004: Autenticação HMAC-SHA256 com secret por endpoint
 
+**Data:** 2026-12-24 (registro). A data da reunião não consta na transcrição.  
+**ADRs relacionados:** [ADR-005](ADR-005-entrega-at-least-once-com-x-event-id.md), [ADR-006](ADR-006-reuso-dos-padroes-existentes-do-projeto.md)
+
 ## Status
 
 Aceito. Decidido na reunião técnica (`[09:22] Sofia`) e confirmado no resumo final (`[09:48] Larissa`). O código de HMAC e de geração de secret passará por revisão de segurança da Sofia antes do deploy (`[09:46] Sofia`).
@@ -51,10 +54,10 @@ Alternativa plausível, não debatida como opção na reunião. Encerraria na ho
 
 Aceitamos gerenciar uma secret por endpoint, com duas válidas durante a rotação, em troca de isolar vazamentos e permitir migração sem parada.
 
-## Pontos a detalhar no FDD
+## Referências
 
-Não foram discutidos na reunião e devem passar pela revisão da Sofia:
-
-- **Assinatura durante o grace period:** falta definir como o cliente valida com qualquer uma das secrets, por exemplo recebendo uma assinatura de cada.
-- **`X-Timestamp` fora da assinatura:** o header serve para o cliente detectar replay (`[09:44] Diego`), mas o HMAC cobre apenas o corpo (`[09:22] Sofia`). Um atacante poderia reenviar o corpo com um timestamp novo sem invalidar a assinatura.
-- **Armazenamento da secret:** falta definir a proteção em repouso.
+- [Transcrição da reunião](../../TRANSCRICAO.md)
+- [`src/middlewares/auth.middleware.ts`](../../src/middlewares/auth.middleware.ts)
+- [`src/shared/logger/index.ts`](../../src/shared/logger/index.ts)
+- Lacunas desta decisão tratadas no [FDD](../FDD.md#propostas-pendentes-de-validação): P-03, P-10 e P-14
+- `X-Timestamp` fora da assinatura e outras dúvidas de segurança: [questões em aberto do RFC](../RFC.md#questões-em-aberto)

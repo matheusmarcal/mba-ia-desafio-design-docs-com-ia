@@ -1,5 +1,8 @@
 # ADR-007: Snapshot do payload na inserção da outbox
 
+**Data:** 2026-12-24 (registro). A data da reunião não consta na transcrição.  
+**ADRs relacionados:** [ADR-001](ADR-001-outbox-no-mysql.md), [ADR-003](ADR-003-retry-com-backoff-exponencial-e-dlq.md)
+
 ## Status
 
 Aceito. Decidido no fim da reunião técnica (`[09:52] Larissa`, `[09:52] Diego`, `[09:52] Bruno`), depois da saída de Marcos e Sofia.
@@ -50,6 +53,8 @@ Pouparia uma consulta ao cliente. Foi descartada para não inflar o payload (`[0
 
 Aceitamos duplicar dados em troca de eventos imutáveis e fiéis ao momento da mudança.
 
-## Pontos a detalhar no FDD
+## Referências
 
-- **Payload acima de 64KB:** a reunião definiu que deve gerar erro e não ser enviado (`[09:23] Sofia`, `[09:24] Larissa`), mas não em que momento. Lançar o erro durante a inserção desfaria a mudança de status, por causa da atomicidade do ADR-001.
+- [Transcrição da reunião](../../TRANSCRICAO.md)
+- [`src/modules/orders/order.service.ts`](../../src/modules/orders/order.service.ts)
+- Lacunas desta decisão tratadas no [FDD](../FDD.md#propostas-pendentes-de-validação): P-05

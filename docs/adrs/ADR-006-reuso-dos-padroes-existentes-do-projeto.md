@@ -1,5 +1,8 @@
 # ADR-006: Reuso dos padrões existentes do projeto
 
+**Data:** 2026-12-24 (registro). A data da reunião não consta na transcrição.  
+**ADRs relacionados:** [ADR-002](ADR-002-worker-em-processo-separado-com-polling.md), [ADR-004](ADR-004-hmac-sha256-com-secret-por-endpoint.md)
+
 ## Status
 
 Aceito. Decidido na reunião técnica (`[09:30] Larissa`) e confirmado no resumo final (`[09:48] Larissa`).
@@ -59,6 +62,11 @@ Alternativa plausível, não debatida na reunião. Daria liberdade para adotar f
 
 Aceitamos adaptar o worker e os erros a convenções pensadas para a API em troca de consistência e menor custo de manutenção.
 
-## Pontos a detalhar no FDD
+## Referências
 
-- **Código para URL inválida:** a reunião pede validação de `https` no schema Zod (`[09:23] Sofia`) e cita o código `WEBHOOK_INVALID_URL` (`[09:28] Bruno`). Hoje, falhas de schema saem do `validate` como `VALIDATION_ERROR`. Para expor o código específico sem mudar os middlewares, a regra de `https` precisaria ser verificada no service.
+- [Transcrição da reunião](../../TRANSCRICAO.md)
+- [`src/shared/errors/http-errors.ts`](../../src/shared/errors/http-errors.ts)
+- [`src/middlewares/error.middleware.ts`](../../src/middlewares/error.middleware.ts)
+- [`src/middlewares/auth.middleware.ts`](../../src/middlewares/auth.middleware.ts)
+- [`src/shared/logger/index.ts`](../../src/shared/logger/index.ts)
+- Lacunas desta decisão tratadas no [FDD](../FDD.md#propostas-pendentes-de-validação): P-06

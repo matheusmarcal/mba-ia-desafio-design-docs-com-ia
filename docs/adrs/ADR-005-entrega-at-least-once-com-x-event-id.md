@@ -1,5 +1,8 @@
 # ADR-005: Entrega at-least-once com deduplicação por `X-Event-Id`
 
+**Data:** 2026-12-24 (registro). A data da reunião não consta na transcrição.  
+**ADRs relacionados:** [ADR-001](ADR-001-outbox-no-mysql.md), [ADR-003](ADR-003-retry-com-backoff-exponencial-e-dlq.md)
+
 ## Status
 
 Aceito. Decidido na reunião técnica (`[09:26] Larissa`) e confirmado no resumo final (`[09:48] Larissa`).
@@ -51,9 +54,7 @@ Alternativa plausível, não debatida na reunião. Evitaria duplicatas, mas perd
 
 Aceitamos duplicatas e trabalho adicional para o cliente em troca de uma entrega confiável e simples de operar.
 
-## Pontos a detalhar no FDD
+## Referências
 
-Não foram discutidos na reunião:
-
-- **Replay da DLQ:** falta confirmar que o `X-Event-Id` original é preservado, para que o cliente reconheça um evento já processado.
-- **Vários webhooks do mesmo cliente:** falta definir se o mesmo evento usa um único `X-Event-Id` em todos eles. O header `X-Webhook-Id` (`[09:44] Sofia`) identifica o cadastro que recebeu o envio.
+- [Transcrição da reunião](../../TRANSCRICAO.md)
+- Lacunas desta decisão tratadas no [FDD](../FDD.md#propostas-pendentes-de-validação): P-01 e P-07

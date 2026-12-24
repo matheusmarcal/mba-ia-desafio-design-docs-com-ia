@@ -1,5 +1,8 @@
 # ADR-002: Worker em processo separado com polling de 2 segundos
 
+**Data:** 2026-12-24 (registro). A data da reunião não consta na transcrição.  
+**ADRs relacionados:** [ADR-001](ADR-001-outbox-no-mysql.md), [ADR-003](ADR-003-retry-com-backoff-exponencial-e-dlq.md)
+
 ## Status
 
 Aceito. Decidido na reunião técnica (`[09:10] Larissa`) e confirmado no resumo final (`[09:48] Larissa`).
@@ -49,6 +52,7 @@ Aumentaria a vazão, mas perderia a garantia de ordem. Foi adiado: se for precis
 ### Negativas
 
 - Há consultas ao banco a cada 2 segundos, mesmo sem eventos.
+- A carga da configuração, em [`src/config/env.ts`](../../src/config/env.ts), exige `JWT_SECRET` também no worker, que não usa essa variável.
 - Surge um segundo processo para implantar, monitorar e encerrar corretamente.
 - O worker único limita a vazão e é um ponto único de falha: parado, os eventos se acumulam na outbox, mas não se perdem.
 - Se os envios forem sequenciais, como propõe o [FDD](../FDD.md#propostas-pendentes-de-validação) (P-13), clientes lentos atrasam os demais, pois cada chamada pode levar até 10 segundos (`[09:42] Diego`). Nesse cenário, a meta de latência pode não ser cumprida.
@@ -57,10 +61,10 @@ Aumentaria a vazão, mas perderia a garantia de ordem. Foi adiado: se for precis
 
 Aceitamos latência de até um ciclo e vazão limitada em troca de simplicidade operacional e ordem por pedido.
 
-## Pontos a detalhar no FDD
+## Referências
 
-Não foram discutidos na reunião:
-
-- **Ordem durante retries:** se um evento falha e aguarda o próximo retry, um evento posterior do mesmo pedido pode ser entregue antes. Falta decidir se o worker segura os seguintes ou se a limitação de ordem inclui esse caso.
-- **Eventos presos em "processando":** é preciso recuperar os eventos que estavam em envio quando o worker caiu.
-- **Variáveis de ambiente:** [`src/config/env.ts`](../../src/config/env.ts) exige `JWT_SECRET` na carga. O worker precisará dessa variável mesmo sem usá-la, a menos que a validação seja separada.
+- [Transcrição da reunião](../../TRANSCRICAO.md)
+- [`src/server.ts`](../../src/server.ts)
+- [`src/config/database.ts`](../../src/config/database.ts)
+- [`src/config/env.ts`](../../src/config/env.ts)
+- Lacunas desta decisão tratadas no [FDD](../FDD.md#propostas-pendentes-de-validação): P-02, P-08 e P-13

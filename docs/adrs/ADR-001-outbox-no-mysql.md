@@ -1,5 +1,8 @@
 # ADR-001: Outbox transacional no MySQL
 
+**Data:** 2026-12-24 (registro). A data da reunião não consta na transcrição.  
+**ADRs relacionados:** [ADR-002](ADR-002-worker-em-processo-separado-com-polling.md), [ADR-007](ADR-007-snapshot-do-payload-na-insercao.md)
+
 ## Status
 
 Aceito. Decidido na reunião técnica (`[09:08] Larissa`) e confirmado no resumo final (`[09:48] Larissa`).
@@ -59,9 +62,9 @@ Seguiria a injeção por construtor já usada no projeto. Foi preterida em favor
 
 Aceitamos mais trabalho na transação e no MySQL em troca de consistência entre pedido e evento, sem operar um broker.
 
-## Pontos a detalhar no FDD
+## Referências
 
-Não foram discutidos na reunião:
-
-- **Vários webhooks para o mesmo status:** falta definir se a outbox guarda uma linha por evento ou uma por par evento e webhook. Isso afeta o controle de retry e o `X-Event-Id` ([ADR-005](ADR-005-entrega-at-least-once-com-x-event-id.md)).
-- **Pedido recém-criado:** `OrderService.create` grava o histórico inicial (`null` para `PENDING`) sem passar por `changeStatus`. Com a integração decidida, a criação não gera evento.
+- [Transcrição da reunião](../../TRANSCRICAO.md)
+- [`src/modules/orders/order.service.ts`](../../src/modules/orders/order.service.ts)
+- [`prisma/schema.prisma`](../../prisma/schema.prisma)
+- Lacunas desta decisão tratadas no [FDD](../FDD.md#propostas-pendentes-de-validação): P-01

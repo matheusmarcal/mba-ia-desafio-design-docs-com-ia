@@ -1,5 +1,8 @@
 # ADR-003: Retry com backoff exponencial e DLQ em tabela separada
 
+**Data:** 2026-12-24 (registro). A data da reunião não consta na transcrição.  
+**ADRs relacionados:** [ADR-001](ADR-001-outbox-no-mysql.md), [ADR-002](ADR-002-worker-em-processo-separado-com-polling.md), [ADR-005](ADR-005-entrega-at-least-once-com-x-event-id.md)
+
 ## Status
 
 Aceito. Política de retry decidida em `[09:17] Larissa`. DLQ em tabela separada e replay confirmados no resumo final (`[09:48] Larissa`).
@@ -67,9 +70,8 @@ Dispensaria uma segunda tabela. Foi preterido porque a tabela separada mantém l
 
 Aceitamos entregas tardias e reprocessamento manual em troca de um limite claro para cada evento e de cobertura para indisponibilidades longas.
 
-## Pontos a detalhar no FDD
+## Referências
 
-Não foram discutidos na reunião:
-
-- **Respostas que contam como falha:** só o timeout foi definido. Falta tratar respostas `4xx`, `5xx` e redirecionamentos.
-- **Estado após o replay:** falta definir se a contagem de tentativas recomeça e o que acontece com o registro na DLQ.
+- [Transcrição da reunião](../../TRANSCRICAO.md)
+- [`src/middlewares/auth.middleware.ts`](../../src/middlewares/auth.middleware.ts)
+- Lacunas desta decisão tratadas no [FDD](../FDD.md#propostas-pendentes-de-validação): P-04 e P-07
