@@ -13,10 +13,10 @@ Este documento liga cada item do pacote à sua origem: uma fala em [`TRANSCRICAO
 
 | Medida | Valor |
 | --- | --- |
-| Linhas | 231 |
-| Fonte `TRANSCRICAO` | 205 (89%) |
+| Linhas | 247 |
+| Fonte `TRANSCRICAO` | 221 (89%) |
 | Fonte `CODIGO` | 26 (11%) |
-| Itens derivados | 45 |
+| Itens derivados | 49 |
 | Propostas pendentes | 14 |
 
 ## PRD
@@ -28,6 +28,8 @@ Este documento liga cada item do pacote à sua origem: uma fala em [`TRANSCRICAO
 | PRD-OBJ-03 | docs/PRD.md | Objetivo (derivado) | 3 de 3 clientes solicitantes com webhook ativo | TRANSCRICAO | [09:00] Marcos |
 | PRD-OBJ-04 | docs/PRD.md | Objetivo | Entrega até o fim de novembro, em até 3 sprints | TRANSCRICAO | [09:45] Marcos; [09:47] Larissa |
 | PRD-OBJ-05 | docs/PRD.md | Objetivo | Reduzir as consultas repetidas a `GET /orders` (meta a definir) | TRANSCRICAO | [09:00] Marcos |
+| PRD-PROB-01 | docs/PRD.md | Problema | Clientes consultam `GET /orders` repetidamente | TRANSCRICAO | [09:00] Marcos |
+| PRD-PROB-02 | docs/PRD.md | Problema | Falta de notificação ameaça a permanência da Atlas | TRANSCRICAO | [09:00] Marcos |
 | PRD-FE-01 | docs/PRD.md | Fora de escopo | Aviso por e-mail sobre falhas | TRANSCRICAO | [09:37] Larissa |
 | PRD-FE-02 | docs/PRD.md | Fora de escopo | Painel visual | TRANSCRICAO | [09:40] Larissa |
 | PRD-FE-03 | docs/PRD.md | Fora de escopo | Limite de envios por cliente | TRANSCRICAO | [09:39] Larissa |
@@ -58,6 +60,8 @@ Este documento liga cada item do pacote à sua origem: uma fala em [`TRANSCRICAO
 | PRD-NFR-09 | docs/PRD.md | Requisito Não Funcional | Limite de 64KB, com erro se ultrapassado | TRANSCRICAO | [09:24] Larissa |
 | PRD-NFR-10 | docs/PRD.md | Restrição | Ordem por pedido, enquanto houver um único worker | TRANSCRICAO | [09:13] Larissa |
 | PRD-NFR-11 | docs/PRD.md | Restrição | Padrões do projeto e nenhuma infraestrutura nova | TRANSCRICAO | [09:30] Larissa; [09:07] Diego |
+| PRD-NFR-12 | docs/PRD.md | Requisito Não Funcional (derivado) | Disponibilidade sem meta definida; reiniciar a API não interrompe os envios | TRANSCRICAO | [09:11] Diego |
+| PRD-NFR-13 | docs/PRD.md | Requisito Não Funcional | Registros no logger existente e autor do reenvio manual | TRANSCRICAO | [09:29] Bruno; [09:36] Sofia |
 | PRD-DEP-01 | docs/PRD.md | Dependência | Dois dias úteis para a revisão de segurança | TRANSCRICAO | [09:46] Sofia |
 | PRD-DEP-02 | docs/PRD.md | Dependência | Revisão do design antes da codificação | TRANSCRICAO | [09:50] Larissa |
 | PRD-DEP-03 | docs/PRD.md | Dependência | Documentação no portal do desenvolvedor | TRANSCRICAO | [09:26] Marcos; [09:40] Marcos |
@@ -159,7 +163,7 @@ Este documento liga cada item do pacote à sua origem: uma fala em [`TRANSCRICAO
 | P-09 | docs/FDD.md | Proposta pendente | Efeitos de desativar e de remover um webhook | TRANSCRICAO | [09:21] Bruno; [09:33] Bruno |
 | P-10 | docs/FDD.md | Proposta pendente | Cifrar a secret em repouso | TRANSCRICAO | [09:20] Sofia |
 | P-11 | docs/FDD.md | Proposta pendente | Ler e guardar no máximo 2KB da resposta do cliente | TRANSCRICAO | [09:34] Marcos |
-| P-12 | docs/FDD.md | Proposta pendente | Métricas e tracing a partir dos logs do Pino | CODIGO | `src/shared/logger/index.ts` |
+| P-12 | docs/FDD.md | Proposta pendente | Métricas, alertas e tracing a partir dos logs do Pino | CODIGO | `src/shared/logger/index.ts` |
 | P-13 | docs/FDD.md | Proposta pendente | Enviar um evento por vez, em lotes de até 20 | TRANSCRICAO | [09:08] Diego; [09:12] Diego |
 | P-14 | docs/FDD.md | Proposta pendente | Recusar nova rotação durante as 24 horas de transição | TRANSCRICAO | [09:21] Sofia |
 | FDD-Q-01 | docs/FDD.md | Questão em aberto (derivado) | Como impedir que um cliente monopolize o worker | TRANSCRICAO | [09:12] Diego |
@@ -167,6 +171,10 @@ Este documento liga cada item do pacote à sua origem: uma fala em [`TRANSCRICAO
 | FDD-Q-03 | docs/FDD.md | Questão em aberto (derivado) | URL repetida e máximo de webhooks por customer | TRANSCRICAO | [09:31] Marcos |
 | FDD-Q-04 | docs/FDD.md | Questão em aberto (derivado) | Eventos retidos e replay de webhook inativo | TRANSCRICAO | [09:21] Bruno; [09:18] Diego |
 | FDD-Q-05 | docs/FDD.md | Questão em aberto (derivado) | Índice da outbox sem `nextAttemptAt` | TRANSCRICAO | [09:08] Diego |
+| FDD-SUP-01 | docs/FDD.md | Suposição | Um único worker em execução | TRANSCRICAO | [09:12] Diego |
+| FDD-SUP-02 | docs/FDD.md | Suposição | Usuários do OMS representam os clientes na API | TRANSCRICAO | [09:32] Marcos |
+| FDD-SUP-03 | docs/FDD.md | Suposição | Nenhum evento chega perto de 64KB | TRANSCRICAO | [09:24] Diego |
+| FDD-SUP-04 | docs/FDD.md | Restrição | Mesmo banco e mesma stack, sem infraestrutura nova | TRANSCRICAO | [09:11] Diego; [09:07] Diego |
 | FDD-OBJ-01 | docs/FDD.md | Objetivo técnico | Evento na mesma transação da mudança de status | TRANSCRICAO | [09:40] Bruno |
 | FDD-OBJ-02 | docs/FDD.md | Objetivo técnico | Primeiro envio em menos de 10 segundos | TRANSCRICAO | [09:02] Marcos |
 | FDD-OBJ-03 | docs/FDD.md | Objetivo técnico | Isolar a operação de pedidos dos clientes | TRANSCRICAO | [09:04] Bruno |
@@ -220,6 +228,14 @@ Este documento liga cada item do pacote à sua origem: uma fala em [`TRANSCRICAO
 | FDD-RES-04 | docs/FDD.md | Resiliência | API e worker em processos separados | TRANSCRICAO | [09:11] Diego |
 | FDD-RES-05 | docs/FDD.md | Resiliência (derivado) | Recuperação de envios interrompidos | TRANSCRICAO | [09:08] Diego |
 | FDD-RES-06 | docs/FDD.md | Resiliência (derivado) | Erro em um evento não encerra o worker | TRANSCRICAO | [09:11] Diego |
+| FDD-INV-01 | docs/FDD.md | Invariante | Evento e mudança de status gravados juntos | TRANSCRICAO | [09:06] Diego |
+| FDD-INV-02 | docs/FDD.md | Invariante | Payload e `event_id` imutáveis | TRANSCRICAO | [09:52] Larissa; [09:25] Diego |
+| FDD-INV-03 | docs/FDD.md | Invariante | Nenhuma chamada HTTP dentro da transação do pedido | TRANSCRICAO | [09:04] Bruno |
+| FDD-INV-04 | docs/FDD.md | Invariante | Todo evento em `FAILED` tem registro na DLQ | TRANSCRICAO | [09:18] Diego |
+| FDD-INV-05 | docs/FDD.md | Invariante | No máximo duas secrets válidas por webhook | TRANSCRICAO | [09:21] Sofia |
+| FDD-ALERTA-01 | docs/FDD.md | Observabilidade (derivado) | Alerta de worker parado | TRANSCRICAO | [09:11] Diego |
+| FDD-ALERTA-02 | docs/FDD.md | Observabilidade (derivado) | Alerta de fila atrasada | TRANSCRICAO | [09:02] Marcos |
+| FDD-ALERTA-03 | docs/FDD.md | Observabilidade (derivado) | Alerta de falha definitiva | TRANSCRICAO | [09:18] Diego |
 | FDD-OBS-01 | docs/FDD.md | Observabilidade | Logs com Pino, sem biblioteca nova | TRANSCRICAO | [09:29] Bruno |
 | FDD-OBS-02 | docs/FDD.md | Observabilidade | Registro de quem executou o replay | TRANSCRICAO | [09:36] Sofia |
 | FDD-OBS-03 | docs/FDD.md | Observabilidade (derivado) | Envios por webhook por minuto | TRANSCRICAO | [09:39] Larissa |

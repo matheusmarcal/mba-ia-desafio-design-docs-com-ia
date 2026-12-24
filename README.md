@@ -32,6 +32,7 @@ A IA produziu uma etapa por vez e apresentou o resultado com os pontos duvidosos
 8. **README:** este registro.
 9. **Checklist final:** conferência dos critérios de aceite do enunciado, um a um, sobre a versão publicada.
 10. **Revisão de implementação:** leitura do FDD contra o código, simulando retry, evento duplicado e queda do worker.
+11. **Formato do curso:** comparação com os modelos de PRD, FDD e ADR das aulas e adequação dos documentos.
 
 Três regras valeram para todos os documentos:
 
@@ -88,7 +89,7 @@ Três escolhas tornaram os prompts de revisão úteis: um ponto de vista definid
 
 ## Iterações e ajustes
 
-Foram **cinco ciclos principais**: a redação com revisão a cada etapa, a revisão crítica com 15 achados, a rodada de correções, a checklist final e a revisão de implementação, com 11 achados. Os ajustes mais relevantes foram:
+Foram **seis ciclos principais**: a redação com revisão a cada etapa, a revisão crítica com 15 achados, a rodada de correções, a checklist final, a revisão de implementação, com 11 achados, e a adequação ao formato do curso. Os ajustes mais relevantes foram:
 
 | Problema | Como apareceu | Ajuste |
 | --- | --- | --- |
@@ -103,6 +104,9 @@ Foram **cinco ciclos principais**: a redação com revisão a cada etapa, a revi
 | **Evento preso.** Se o worker não gravasse o resultado de um envio, o evento só voltaria à fila no próximo reinício | Revisão de implementação | A recuperação ocorre a cada ciclo, e a tentativa é contada antes do envio |
 | **Replay distorcia a métrica de latência** e repetia a numeração no histórico | Revisão de implementação | A numeração dos envios passou a ser contínua |
 | **Concorrência já existente no código.** Duas requisições simultâneas podem gerar eventos impossíveis de deduplicar | Revisão de implementação | Registrada como pergunta ao time, pois o código não pode ser alterado |
+| **Formato diferente do ensinado no curso.** O PRD resumia cada requisito em uma linha, e PRD e FDD não tinham plano de contingência | Enviei os modelos das aulas para comparação | PRD e FDD seguem os modelos. Os ADRs mantêm as seções do enunciado e ganharam data, relações e referências |
+
+Na adequação, o que a reunião não definiu não foi inventado. Prioridades, probabilidades e contingências aparecem como avaliação do documento, e a meta de disponibilidade, como não definida.
 
 O padrão se repetiu: a primeira versão parecia completa, e os scripts passavam. Os problemas de conteúdo só apareceram na releitura crítica.
 
@@ -111,6 +115,7 @@ O padrão se repetiu: a primeira versão parecia completa, e os scripts passavam
 - As propostas **P-01 a P-14** dependem de validação do time.
 - As perguntas **FDD-Q-01 a FDD-Q-05** ainda não têm resposta proposta.
 - Quatro temas pedem decisão da Sofia: acesso ao CRUD no lançamento, URLs que apontem para a rede interna, troca da chave de cifragem e revogação imediata de uma secret vazada.
+- A **meta de disponibilidade** não foi definida na reunião.
 - O desenho não foi implementado nem testado, pois a entrega é só documental.
 
 ## Como navegar a entrega
