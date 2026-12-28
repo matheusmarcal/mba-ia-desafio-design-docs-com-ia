@@ -1,6 +1,6 @@
-# Da Reunião ao Documento: Design Docs Gerados por IA
+# Da Reunião ao Documento: Design Docs do Sistema de Webhooks
 
-Pacote de design docs do **Sistema de Webhooks de Notificação de Pedidos**, produzido com IA a partir da transcrição de uma reunião técnica e do código de um Order Management System (OMS).
+Pacote de design docs do **Sistema de Webhooks de Notificação de Pedidos**, produzido a partir da transcrição de uma reunião técnica e do código de um Order Management System (OMS).
 
 O enunciado completo está no [repositório base do desafio](https://github.com/devfullcycle/mba-ia-desafio-design-docs-com-ia).
 
@@ -42,7 +42,7 @@ Três regras valeram para todos os documentos:
 
 ## Prompts customizados
 
-Os três primeiros prompts foram rascunhados pela própria IA, e eu os adotei sem alterações. O terceiro foi escrito a meu pedido, com base no que a IA conhecia do meu perfil. O quarto é meu, como enviei.
+Estes são os prompts que orientaram as revisões e a conferência da entrega.
 
 **1. Revisão de segurança no papel de uma participante da reunião**
 
